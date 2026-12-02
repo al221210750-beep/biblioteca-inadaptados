@@ -2,12 +2,12 @@ from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
-from modelos import Autor, Bibliotecario, Editorial
-from basedatos import obtener_sesion
-from catalogo import Catalogo
-from esquemas import LibroActualizar, LibroCrear, LibroLeer, TokenRespuesta
-from excepciones import LibroNoEncontadoError
-from seguridad import autenticar, bibliotecario_actual, crear_token
+from app.modelos import Autor, Bibliotecario, Editorial
+from app.basedatos import obtener_sesion
+from app.catalogo import Catalogo
+from app.esquemas import LibroActualizar, LibroCrear, LibroLeer, TokenRespuesta
+from app.excepciones import LibroNoEncontadoError
+from app.seguridad import autenticar, bibliotecario_actual, crear_token
 
 # Creamos la app de FastAPI, es el servicio que va a contestar las peticiones
 app = FastAPI(title="Biblioteca Inadaptados", version="8")

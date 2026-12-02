@@ -1,5 +1,5 @@
-from modelos import Libro
-from excepciones import LibroNoEncontadoError
+from app.modelos import Libro
+from app.excepciones import LibroNoEncontadoError
 
 # Catalogo = la clase que hace todas las operaciones con libros en la BD.
 # Recibe una sesión y con esa sesión hace agregar, listar, buscar, actualizar y borrar.

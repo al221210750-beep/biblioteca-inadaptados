@@ -18,10 +18,10 @@ if config.config_file_name is not None:
 # for 'autogenerate' support
 # from myapp import mymodel
 # target_metadata = mymodel.Base.metadata
-from basedatos import Base
-from configuracion import URL_BASE_DE_DATOS
+from app.basedatos import Base
+from app.configuracion import URL_BASE_DE_DATOS
 # Importar modelos registra TODAS las tablas en Base.metadata (también bibliotecarios)
-import modelos  # noqa: F401
+import app.modelos  # noqa: F401
 
 target_metadata = Base.metadata
 

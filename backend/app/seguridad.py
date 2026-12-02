@@ -6,9 +6,9 @@ from fastapi.security import OAuth2PasswordBearer
 from jose import JWTError, jwt
 from sqlalchemy.orm import Session
 
-from basedatos import obtener_sesion
-from configuracion import CLAVE_JWT
-from modelos import Bibliotecario
+from app.basedatos import obtener_sesion
+from app.configuracion import CLAVE_JWT
+from app.modelos import Bibliotecario
 
 # HS256 = el algoritmo con el que se firma el token
 ALGORITMO = "HS256"

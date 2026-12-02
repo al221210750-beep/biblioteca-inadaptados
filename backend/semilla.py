@@ -1,13 +1,18 @@
+# Llena la base con datos de ejemplo y con la bibliotecaria Ximena.
+# Se corre desde backend/ con:  python semilla.py   (después de alembic upgrade head)
+# Se puede correr muchas veces: lo que ya existe no se duplica.
+
 from datetime import date, timedelta
 
-from basedatos import Session
-from catalogo import Catalogo
-from excepciones import LibroNoEncontadoError
-from modelos import Autor, Editorial, Libro, Prestamo, Usuario
+from app.basedatos import Session
+from app.catalogo import Catalogo
+from app.excepciones import LibroNoEncontadoError
+from app.modelos import Autor, Editorial, Libro, Prestamo, Usuario
+from app.semilla_bibliotecaria import sembrar_bibliotecaria
 
 
 # Busca una fila con esos datos y, si no existe, la crea.
-# Así main.py se puede correr muchas veces sin tronar por los nombres únicos
+# Así semilla.py se puede correr muchas veces sin tronar por los nombres únicos
 # (Autor.nombre y Editorial.nombre son unique) y sin llenar la base de copias.
 # buscar_por = las columnas con las que reconocemos la fila
 # extra = columnas que solo se usan al crearla (por ejemplo la fecha de entrega)
@@ -90,6 +95,13 @@ except LibroNoEncontadoError as error:
 print(f"{rulfo.nombre}: {len(rulfo.libros)} libros")
 for libro in rulfo.libros:
     print("  -", libro.nombre, "| editorial:", libro.editorial.nombre)
+
+# 9. La bibliotecaria Ximena, con su contraseña del .env guardada como hash de bcrypt
+bibliotecaria = sembrar_bibliotecaria(sesion)
+print(
+    f"Bibliotecaria lista: {bibliotecaria.nombre} "
+    f"({bibliotecaria.correo}), turno {bibliotecaria.turno}"
+)
 
 # Cerramos la sesión, siempre al final
 sesion.close()

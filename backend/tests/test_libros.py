@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from modelos import Libro, Prestamo, Usuario
+from app.modelos import Libro, Prestamo, Usuario
 
 
 # Ayuda: crea un libro directo en la base (sin pasar por la API) y regresa su id

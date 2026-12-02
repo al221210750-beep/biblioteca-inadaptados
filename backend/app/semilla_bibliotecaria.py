@@ -1,13 +1,12 @@
 # Siembra a la bibliotecaria Ximena en la base.
-# Se corre con:  python sembrar.py   (después de alembic upgrade head)
-# Se puede correr muchas veces: si Ximena ya existe, no la duplica.
+# La usa backend/semilla.py (python semilla.py) y también las pruebas.
+# Se puede llamar muchas veces: si Ximena ya existe, no la duplica.
 
 from sqlalchemy.orm import Session
 
-from basedatos import Session as FabricaSesiones
-from configuracion import leer_variable
-from modelos import Bibliotecario
-from seguridad import hashear
+from app.configuracion import leer_variable
+from app.modelos import Bibliotecario
+from app.seguridad import hashear
 
 NOMBRE_BIBLIOTECARIA = "Ximena Ruvalcaba"
 TURNO_BIBLIOTECARIA = "matutino"
@@ -31,13 +30,3 @@ def sembrar_bibliotecaria(sesion: Session) -> Bibliotecario:
     sesion.add(bibliotecaria)
     sesion.commit()
     return bibliotecaria
-
-
-if __name__ == "__main__":
-    # with = la sesión se cierra sola al terminar
-    with FabricaSesiones() as sesion:
-        bibliotecaria = sembrar_bibliotecaria(sesion)
-        print(
-            f"Bibliotecaria lista: {bibliotecaria.nombre} "
-            f"({bibliotecaria.correo}), turno {bibliotecaria.turno}"
-        )

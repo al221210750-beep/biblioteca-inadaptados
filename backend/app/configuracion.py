@@ -3,9 +3,9 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-# Cargamos el archivo .env que está junto a este archivo.
+# Cargamos el archivo backend/.env (este archivo está en backend/app/, por eso subimos un nivel).
 # load_dotenv NO pisa variables que ya existan, así las pruebas pueden poner las suyas antes.
-load_dotenv(Path(__file__).parent / ".env")
+load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
 
 # Lee una variable del entorno (o del .env). Si falta, avisa con un error claro

@@ -4,7 +4,7 @@ from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
 # URL de conexión a Postgres. Formato: usuario:contraseña@host:puerto/nombre_base
 # Ya no está escrita aquí: vive en el archivo .env y la lee configuracion.py
-from configuracion import URL_BASE_DE_DATOS
+from app.configuracion import URL_BASE_DE_DATOS
 
 # motor = la conexión principal con la base de datos biblioteca
 motor = create_engine(URL_BASE_DE_DATOS)

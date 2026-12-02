@@ -15,11 +15,12 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
 
-from api import app
-from basedatos import Base, obtener_sesion
-from modelos import Autor, Editorial
-from sembrar import CORREO_BIBLIOTECARIA, sembrar_bibliotecaria
+from app.api import app
+from app.basedatos import Base, obtener_sesion
+from app.modelos import Autor, Editorial
+from app.semilla_bibliotecaria import CORREO_BIBLIOTECARIA, sembrar_bibliotecaria
 
+# La carpeta backend/ (donde están alembic.ini y alembic/)
 CARPETA_PROYECTO = Path(__file__).resolve().parent.parent
 CONTRASENA_DE_PRUEBA = os.environ["CONTRASENA_BIBLIOTECARIA"]
 

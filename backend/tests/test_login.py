@@ -1,7 +1,7 @@
 from conftest import CONTRASENA_DE_PRUEBA
-from modelos import Bibliotecario
-from sembrar import CORREO_BIBLIOTECARIA, sembrar_bibliotecaria
-from seguridad import verificar_contrasena
+from app.modelos import Bibliotecario
+from app.semilla_bibliotecaria import CORREO_BIBLIOTECARIA, sembrar_bibliotecaria
+from app.seguridad import verificar_contrasena
 
 
 def test_ximena_se_siembra_con_contrasena_hasheada(sesion):
