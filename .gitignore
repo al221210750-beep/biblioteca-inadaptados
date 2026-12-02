@@ -1,0 +1,9 @@
+# Entorno virtual
+.venv/
+
+# Secretos: nunca a git
+.env
+
+# Archivos que genera Python y pytest
+__pycache__/
+.pytest_cache/
