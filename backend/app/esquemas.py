@@ -43,4 +43,20 @@ class TokenRespuesta(BaseModel):
     access_token: str
     token_type: str
 
+# ===== Recomendador del mostrador =====
+# Lo que escribe la bibliotecaria: de 3 a 300 caracteres, y al menos 3 que no sean espacios
+class RecomendacionPedir(BaseModel):
+    gusto: str = Field(min_length=3, max_length=300)
+
+    @field_validator("gusto")
+    @classmethod
+    def gusto_sin_solo_espacios(cls, valor: str) -> str:
+        return _limpio(valor, 3, "El gusto no puede ser solo espacios: escribe al menos 3 letras")
+
+# Cada libro recomendado: el nombre sale de la base, el motivo lo escribe Gemini
+class RecomendacionLeer(BaseModel):
+    libro_id: int
+    nombre: str
+    motivo: str
+
     

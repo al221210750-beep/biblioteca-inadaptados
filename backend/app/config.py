@@ -29,6 +29,11 @@ class Configuracion(BaseSettings):
     # Con este correo y esta contraseña se siembra a la bibliotecaria
     correo_bibliotecaria: str
     contrasena_bibliotecaria: str
+    # API key de Gemini para el Recomendador del mostrador. Es opcional: si está vacía,
+    # la API funciona igual y POST /recomendaciones responde 503.
+    gemini_api_key: str = ""
+    # Qué modelo de Gemini usa el recomendador
+    modelo_gemini: str = "gemini-3.8-flash"
 
 
 def cargar_configuracion() -> Configuracion:
