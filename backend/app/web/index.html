@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Biblioteca Inadaptados</title>
+  <!-- Ícono de la pestaña dibujado aquí mismo, para no pedir /favicon.ico a la API -->
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2326336c'/%3E%3Crect x='8' y='7' width='5' height='18' fill='%23f4f1ea'/%3E%3Crect x='15' y='7' width='5' height='18' fill='%233eb7ea'/%3E%3Crect x='22' y='9' width='3' height='16' fill='%23e7e000'/%3E%3C/svg%3E">
+  <!-- Tipografías: Raleway para el texto y Source Code Pro para números y datos -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Raleway:wght@400;600;700;800&family=Source+Code+Pro:wght@400;600&display=swap">
+  <link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+  <a class="saltar" href="#contenido">Saltar al contenido</a>
+
+  <header class="encabezado">
+    <div class="encabezado_interior">
+      <a class="marca" href="#/">
+        <!-- Tres lomos de libro: blanco, celeste y uno amarillo más bajo -->
+        <span class="marca_logo" aria-hidden="true"><span></span><span></span><span></span></span>
+        <span>Biblioteca <strong>Inadaptados</strong></span>
+      </a>
+      <!-- app.js llena la navegación según haya sesión o no -->
+      <nav id="navegacion" aria-label="Principal"></nav>
+    </div>
+  </header>
+
+  <!-- Aquí app.js dibuja la vista que toque: catálogo, detalle, login, panel o formulario -->
+  <main id="contenido" tabindex="-1"></main>
+
+  <footer class="pie">
+    <span>Instituto Inadaptados · Biblioteca</span>
+  </footer>
+
+  <!-- Ventana para confirmar antes de dar de baja un libro -->
+  <dialog id="dialogo_baja" aria-labelledby="dialogo_baja_titulo">
+    <form method="dialog" class="dialogo">
+      <h2 id="dialogo_baja_titulo">¿Dar de baja este libro?</h2>
+      <p id="dialogo_baja_texto"></p>
+      <div class="acciones">
+        <button type="submit" value="cancelar" class="boton boton_secundario">Cancelar</button>
+        <button type="submit" value="confirmar" class="boton boton_peligro">Sí, dar de baja</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,92 +1,90 @@
-import os
 from pathlib import Path
 
-# Las variables de prueba se ponen ANTES de importar el proyecto.
-# load_dotenv no pisa variables que ya existen, así que el .env real nunca se usa aquí
-# y las pruebas jamás tocan tu Postgres.
-os.environ["URL_BASE_DE_DATOS"] = "sqlite://"
-os.environ["CLAVE_JWT"] = "clave-solo-para-pruebas"
-os.environ["CONTRASENA_BIBLIOTECARIA"] = "contrasena-de-prueba"
-
 import pytest
+from sqlalchemy.engine import make_url
+
+# 1. Leemos la configuración del .env ANTES de importar el resto del proyecto.
+from app.config import configuracion
+
+# Candado: las pruebas vacían las tablas después de cada prueba. Si la base de pruebas
+# fuera la misma que la de trabajo, se borrarían tus datos. Mejor no correr nada.
+if make_url(configuracion.url_base_de_pruebas).database == make_url(configuracion.url_base_de_datos).database:
+    raise RuntimeError(
+        "URL_BASE_DE_PRUEBAS apunta a la misma base que URL_BASE_DE_DATOS. "
+        "Ponle otro nombre en el .env (por ejemplo biblioteca_pruebas)."
+    )
+
+# 2. Durante las pruebas, el proyecto entero usa la base de pruebas.
+#    Esto tiene que pasar antes de importar app.basedatos, que crea su motor con esta URL.
+configuracion.url_base_de_datos = configuracion.url_base_de_pruebas
+
 from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, event
-from sqlalchemy.orm import sessionmaker
 
 from app.api import app
-from app.basedatos import Base, obtener_sesion
-from app.modelos import Autor, Editorial
+from app.basedatos import Base, Session, crear_base_si_no_existe, motor
+from app.modelos import Autor, Bibliotecario, Editorial
 from app.semilla_bibliotecaria import CORREO_BIBLIOTECARIA, sembrar_bibliotecaria
 
 # La carpeta backend/ (donde están alembic.ini y alembic/)
 CARPETA_PROYECTO = Path(__file__).resolve().parent.parent
-CONTRASENA_DE_PRUEBA = os.environ["CONTRASENA_BIBLIOTECARIA"]
+# La contraseña con la que se siembra a Ximena: la misma del .env
+CONTRASENA_DE_PRUEBA = configuracion.contrasena_bibliotecaria
 
 
-# Una base SQLite en un archivo temporal, creada UNA vez para toda la corrida.
-# Las tablas se crean con las migraciones (alembic upgrade head), igual que en Postgres:
-# así las pruebas también comprueban que la cadena de migraciones funciona desde cero.
-@pytest.fixture(scope="session")
-def motor_de_prueba(tmp_path_factory):
-    archivo = tmp_path_factory.mktemp("bd") / "biblioteca_prueba.db"
-    url = "sqlite:///" + archivo.as_posix()
+# Vacía las tablas de datos. Primero las hijas (prestamos) y al final las padres (autores),
+# por eso va al revés. A los bibliotecarios no los tocamos: Ximena se siembra una vez.
+def vaciar_tablas_de_datos():
+    with motor.begin() as conexion:
+        for tabla in reversed(Base.metadata.sorted_tables):
+            if tabla.name != Bibliotecario.__tablename__:
+                conexion.execute(tabla.delete())
+
+
+# Prepara la base de pruebas UNA vez, antes de la primera prueba:
+# la crea si no existe, le aplica las migraciones (igual que en producción, así también
+# se prueba la cadena de Alembic) y siembra a Ximena. pytest no depende de nada que
+# hayas sembrado tú a mano.
+@pytest.fixture(scope="session", autouse=True)
+def base_de_pruebas():
+    crear_base_si_no_existe(configuracion.url_base_de_pruebas)
 
     configuracion_alembic = Config(str(CARPETA_PROYECTO / "alembic.ini"))
     configuracion_alembic.set_main_option(
-        "script_location", (CARPETA_PROYECTO / "alembic").as_posix()
+        "sqlalchemy.url", configuracion.url_base_de_pruebas.replace("%", "%%")
     )
-    configuracion_alembic.set_main_option("sqlalchemy.url", url)
     command.upgrade(configuracion_alembic, "head")
 
-    motor = create_engine(url)
+    # Si una corrida anterior se cortó a la mitad, quitamos lo que haya dejado
+    vaciar_tablas_de_datos()
+    sesion = Session()
+    sembrar_bibliotecaria(sesion)
+    sesion.close()
 
-    # SQLite trae apagadas las llaves foráneas; las prendemos para que se porte como Postgres
-    @event.listens_for(motor, "connect")
-    def prender_llaves_foraneas(conexion_dbapi, _registro):
-        conexion_dbapi.execute("PRAGMA foreign_keys=ON")
-
-    yield motor
+    yield
     motor.dispose()
 
 
-@pytest.fixture
-def fabrica_sesiones(motor_de_prueba):
-    return sessionmaker(bind=motor_de_prueba)
-
-
 # Una sesión para preparar datos dentro de una prueba.
-# Al terminar cada prueba se vacían todas las tablas, para que ninguna dependa de otra.
+# Al terminar cada prueba se vacían las tablas de datos, para que ninguna dependa de otra.
 @pytest.fixture
-def sesion(fabrica_sesiones, motor_de_prueba):
-    sesion = fabrica_sesiones()
+def sesion():
+    sesion = Session()
     yield sesion
     sesion.close()
-    with motor_de_prueba.begin() as conexion:
-        # reversed = primero las tablas hijas (prestamos) y al final las padres (autores)
-        for tabla in reversed(Base.metadata.sorted_tables):
-            conexion.execute(tabla.delete())
+    vaciar_tablas_de_datos()
 
 
 # El cliente de pruebas: hace peticiones a la API sin levantar uvicorn.
-# dependency_overrides cambia obtener_sesion por una que usa la base de prueba.
+# La API ya usa la base de pruebas (paso 2 de arriba), así que no hace falta reemplazar nada.
 @pytest.fixture
-def cliente(fabrica_sesiones, sesion):
-    def obtener_sesion_de_prueba():
-        sesion_peticion = fabrica_sesiones()
-        try:
-            yield sesion_peticion
-        finally:
-            sesion_peticion.close()
-
-    app.dependency_overrides[obtener_sesion] = obtener_sesion_de_prueba
+def cliente(sesion):
     with TestClient(app) as cliente:
         yield cliente
-    app.dependency_overrides.clear()
 
 
-# Siembra a Ximena, hace login y regresa el header listo para las rutas protegidas
+# Hace login con Ximena y regresa el header listo para las rutas protegidas
 @pytest.fixture
 def encabezado_con_token(cliente, sesion):
     sembrar_bibliotecaria(sesion)

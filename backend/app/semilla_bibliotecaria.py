@@ -4,13 +4,14 @@
 
 from sqlalchemy.orm import Session
 
-from app.configuracion import leer_variable
+from app.config import configuracion
 from app.modelos import Bibliotecario
 from app.seguridad import hashear
 
 NOMBRE_BIBLIOTECARIA = "Ximena Ruvalcaba"
 TURNO_BIBLIOTECARIA = "matutino"
-CORREO_BIBLIOTECARIA = "ximena@inadaptados.mx"
+# El correo y la contraseña salen del .env (CORREO_BIBLIOTECARIA y CONTRASENA_BIBLIOTECARIA)
+CORREO_BIBLIOTECARIA = configuracion.correo_bibliotecaria
 
 
 def sembrar_bibliotecaria(sesion: Session) -> Bibliotecario:
@@ -20,7 +21,7 @@ def sembrar_bibliotecaria(sesion: Session) -> Bibliotecario:
         return existente
 
     # La contraseña viene del .env, nunca del código. Se guarda solo su hash.
-    contrasena = leer_variable("CONTRASENA_BIBLIOTECARIA")
+    contrasena = configuracion.contrasena_bibliotecaria
     bibliotecaria = Bibliotecario(
         nombre=NOMBRE_BIBLIOTECARIA,
         turno=TURNO_BIBLIOTECARIA,

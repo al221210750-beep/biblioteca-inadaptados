@@ -200,6 +200,54 @@ def test_crear_sin_campos_obligatorios_da_422(cliente, encabezado_con_token):
     assert respuesta.status_code == 422
 
 
+def test_crear_con_nombre_de_solo_espacios_da_422_con_su_loc(cliente, sesion, datos_base, encabezado_con_token):
+    respuesta = cliente.post(
+        "/libros",
+        json={"nombre": "   ", "autor_id": datos_base["rulfo"], "editorial_id": datos_base["fce"]},
+        headers=encabezado_con_token,
+    )
+
+    assert respuesta.status_code == 422
+    error = respuesta.json()["detail"][0]
+    assert error["loc"] == ["body", "nombre"]
+    assert "El nombre no puede ser solo espacios" in error["msg"]
+    assert sesion.query(Libro).count() == 0
+
+
+def test_crear_quita_los_espacios_de_las_orillas(cliente, datos_base, encabezado_con_token):
+    respuesta = cliente.post(
+        "/libros",
+        json={"nombre": "  Pedro Páramo ", "autor_id": datos_base["rulfo"], "editorial_id": datos_base["fce"]},
+        headers=encabezado_con_token,
+    )
+
+    assert respuesta.status_code == 201
+    assert respuesta.json()["nombre"] == "Pedro Páramo"
+
+
+def test_crear_con_nombre_de_201_caracteres_da_422(cliente, datos_base, encabezado_con_token):
+    respuesta = cliente.post(
+        "/libros",
+        json={"nombre": "a" * 201, "autor_id": datos_base["rulfo"], "editorial_id": datos_base["fce"]},
+        headers=encabezado_con_token,
+    )
+
+    assert respuesta.status_code == 422
+    assert respuesta.json()["detail"][0]["loc"] == ["body", "nombre"]
+
+
+@pytest.mark.parametrize("campo", ["autor_id", "editorial_id"])
+@pytest.mark.parametrize("valor", [0, -1])
+def test_ids_menores_a_1_dan_422(cliente, datos_base, encabezado_con_token, campo, valor):
+    cuerpo = {"nombre": "Pedro Páramo", "autor_id": datos_base["rulfo"], "editorial_id": datos_base["fce"]}
+    cuerpo[campo] = valor
+
+    respuesta = cliente.post("/libros", json=cuerpo, headers=encabezado_con_token)
+
+    assert respuesta.status_code == 422
+    assert respuesta.json()["detail"][0]["loc"] == ["body", campo]
+
+
 # ---------- Tandas: skip, limit, orden por id y filtro antes del recorte ----------
 
 @pytest.fixture

@@ -17,7 +17,8 @@ psycopg-binary==3.3.6
 python-jose==3.5.0
 bcrypt==5.0.0
 
-# Configuración (.env)
+# Configuración (.env leído con pydantic-settings, que usa python-dotenv)
+pydantic-settings==2.16.4
 python-dotenv==1.2.4
 
 # Pruebas

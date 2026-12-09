@@ -19,17 +19,17 @@ if config.config_file_name is not None:
 # from myapp import mymodel
 # target_metadata = mymodel.Base.metadata
 from app.basedatos import Base
-from app.configuracion import URL_BASE_DE_DATOS
+from app.config import configuracion
 # Importar modelos registra TODAS las tablas en Base.metadata (también bibliotecarios)
 import app.modelos  # noqa: F401
 
 target_metadata = Base.metadata
 
 # La URL de la base ya no está en alembic.ini: la tomamos del .env.
-# Si alguien ya puso una (por ejemplo las pruebas, con su SQLite temporal), se respeta esa.
+# Si alguien ya puso una (por ejemplo las pruebas, con su base de pruebas), se respeta esa.
 # replace("%", "%%") porque el archivo .ini trata el % como carácter especial.
 if not config.get_main_option("sqlalchemy.url"):
-    config.set_main_option("sqlalchemy.url", URL_BASE_DE_DATOS.replace("%", "%%"))
+    config.set_main_option("sqlalchemy.url", configuracion.url_base_de_datos.replace("%", "%%"))
 
 # other values from the config, defined by the needs of env.py,
 # can be acquired:

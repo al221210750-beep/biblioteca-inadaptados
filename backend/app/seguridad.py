@@ -7,13 +7,14 @@ from jose import JWTError, jwt
 from sqlalchemy.orm import Session
 
 from app.basedatos import obtener_sesion
-from app.configuracion import CLAVE_JWT
+from app.config import configuracion
 from app.modelos import Bibliotecario
 
 # HS256 = el algoritmo con el que se firma el token
 ALGORITMO = "HS256"
-# Cuántos minutos dura un token antes de vencer
-MINUTOS_VIGENCIA = 30
+# La clave con la que se firman los tokens y cuántos minutos duran salen del .env
+CLAVE_SECRETA = configuracion.clave_secreta
+MINUTOS_VIGENCIA = configuracion.minutos_vigencia
 # bcrypt solo acepta contraseñas de hasta 72 bytes; con más, lanza ValueError
 LIMITE_BYTES_BCRYPT = 72
 
@@ -51,7 +52,7 @@ def autenticar(sesion: Session, correo: str, contrasena: str) -> Bibliotecario |
 # Crea el token JWT: lleva el correo ("sub") y la hora en que vence ("exp")
 def crear_token(correo: str) -> str:
     vence = datetime.now(timezone.utc) + timedelta(minutes=MINUTOS_VIGENCIA)
-    return jwt.encode({"sub": correo, "exp": vence}, CLAVE_JWT, algorithm=ALGORITMO)
+    return jwt.encode({"sub": correo, "exp": vence}, CLAVE_SECRETA, algorithm=ALGORITMO)
 
 
 # Guardia para las rutas que escriben. Se usa con Depends(bibliotecario_actual).
@@ -67,7 +68,7 @@ def bibliotecario_actual(
     )
     try:
         # decode revisa la firma y que no haya vencido
-        contenido = jwt.decode(token, CLAVE_JWT, algorithms=[ALGORITMO])
+        contenido = jwt.decode(token, CLAVE_SECRETA, algorithms=[ALGORITMO])
     except JWTError:
         raise error_401
 

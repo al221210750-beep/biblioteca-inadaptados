@@ -2,53 +2,57 @@
 
 API de la biblioteca de Instituto Inadaptados, hecha en el curso de POO con FastAPI, SQLAlchemy 2, Alembic y PostgreSQL.
 
-- Cualquiera puede consultar los libros: `GET /libros` (por tandas) y `GET /libros/{id}`.
-- Solo la bibliotecaria, con su token, puede crear, editar o borrar libros.
+- Cualquiera puede consultar el catálogo: `GET /libros` (por tandas), `GET /libros/{id}`, `GET /autores` y `GET /editoriales`. `GET /salud` dice si el servicio está en línea.
+- Solo la bibliotecaria, con su token, puede dar de alta, editar o dar de baja libros.
 
-## Estructura
+El detalle de cada endpoint, con ejemplos y los mensajes de error exactos, está en [docs/contrato-api.md](docs/contrato-api.md).
+
+## Requisitos
+
+- **Python 3.14**
+- **PostgreSQL** (13 o más reciente), encendido, con un usuario que pueda crear bases de datos
+
+## Instalación
+
+Desde la carpeta del proyecto:
+
+1. Crea un entorno virtual:
+   ```
+   python -m venv .venv
+   ```
+2. Actívalo. En Windows: `.venv\Scripts\activate`. En macOS y Linux: `source .venv/bin/activate`.
+3. Instala los paquetes:
+   ```
+   python -m pip install -r backend/requirements.txt
+   ```
+4. Corre `python iniciar.py` una vez. Como todavía no hay `backend/.env`, lo crea a partir de `backend/.env.example`, con una `CLAVE_SECRETA` aleatoria. Ábrelo y pon el usuario y la contraseña de tu PostgreSQL y la contraseña de la bibliotecaria (ver la tabla de abajo).
+
+## Cómo correrlo
 
 ```
-biblioteca/
-├── README.md · CLAUDE.md · .gitignore
-├── docs/
-│   └── retos/          retos de clase anteriores (solo como registro)
-└── backend/
-    ├── app/            el código de la API
-    ├── alembic/        migraciones de la base
-    ├── alembic.ini
-    ├── semilla.py      llena la base con datos de ejemplo y con la bibliotecaria
-    ├── tests/          pruebas con pytest
-    ├── requirements.txt
-    └── .env.ejemplo    plantilla de la configuración
+python iniciar.py
 ```
 
-## Puesta en marcha
+Crea la base si no existe, le aplica las migraciones (`alembic upgrade head`), siembra los datos de ejemplo solo si está vacía y levanta la API:
 
-Todos los comandos se corren dentro de `backend/`.
+- API: http://127.0.0.1:8000
+- Documentación interactiva: http://127.0.0.1:8000/docs
+- Salud: http://127.0.0.1:8000/salud
 
-1. Instala los paquetes:
-   ```
-   python -m pip install -r requirements.txt
-   ```
-2. Copia `.env.ejemplo` como `.env` y llena tus valores: la URL de Postgres, una clave para los JWT y la contraseña de la bibliotecaria. El `.env` no se sube a git.
-3. Crea la base (si no existe) y sus tablas:
-   ```
-   python -c "from app.basedatos import crear_base_si_no_existe; crear_base_si_no_existe()"
-   python -m alembic upgrade head
-   ```
-4. Llena la base con datos de ejemplo y con la bibliotecaria Ximena Ruvalcaba (`ximena@inadaptados.mx`). Se puede correr varias veces:
-   ```
-   python semilla.py
-   ```
-5. Levanta la API y abre http://127.0.0.1:8000/docs:
-   ```
-   python -m uvicorn app.api:app --reload
-   ```
+Se apaga con **Ctrl+C**.
 
-## Usar la API
+Para empezar con una base limpia (borra todos los datos de la base de trabajo, y antes te pide confirmación):
+
+```
+python iniciar.py --desde-cero
+```
+
+Los datos de ejemplo son Juan Rulfo y Elena Garro, Fondo de Cultura Económica y Joaquín Mortiz, tres libros (Pedro Páramo tiene préstamos) y la bibliotecaria Ximena Ruvalcaba, que entra con `CORREO_BIBLIOTECARIA` y `CONTRASENA_BIBLIOTECARIA`.
+
+### Usar la API
 
 1. `POST /login` con el formulario `username` (el correo) y `password`. La respuesta trae el `access_token`.
-2. Manda ese token en el header `Authorization: Bearer <token>` en `POST`, `PUT` y `DELETE` de `/libros`. En `/docs`, el botón **Authorize** lo hace por ti. El token dura 30 minutos.
+2. Manda ese token en el header `Authorization: Bearer <token>` en `POST`, `PUT` y `DELETE` de `/libros`. En `/docs`, el botón **Authorize** lo hace por ti. El token dura `MINUTOS_VIGENCIA` minutos.
 3. `GET /libros` acepta `autor_id`, `skip` (0 o más) y `limit` (de 1 a 100, 10 si no lo mandas).
 
 | Respuesta | Cuándo |
@@ -59,17 +63,51 @@ Todos los comandos se corren dentro de `backend/`.
 | 409 | Se intenta borrar un libro que tiene préstamos |
 | 422 | Los datos no cumplen las reglas (nombre vacío, `limit` fuera de rango, etc.) |
 
-## Pruebas
+## Cómo probarlo
+
+Desde la carpeta `backend/`:
 
 ```
 python -m pytest
 ```
 
-Las pruebas usan una base SQLite temporal creada con las migraciones, así que no tocan tu Postgres ni necesitan el `.env`.
+Las pruebas usan **su propia base** (`URL_BASE_DE_PRUEBAS`), nunca la de trabajo. Antes de la primera prueba la crean si no existe, le aplican las migraciones y siembran a la bibliotecaria; después de cada prueba vacían las tablas. No necesitas sembrar nada a mano, y puedes correrlas con la API levantada.
+
+## Variables del `.env`
+
+El archivo es `backend/.env`. Nunca se sube a git; la plantilla es `backend/.env.example`.
+
+| Variable | Para qué sirve | Ejemplo |
+|---|---|---|
+| `URL_BASE_DE_DATOS` | Base de trabajo de la API | `postgresql+psycopg://postgres:contraseña@localhost:5432/biblioteca` |
+| `URL_BASE_DE_PRUEBAS` | Base que usan las pruebas. Tiene que ser **otra** base | `postgresql+psycopg://postgres:contraseña@localhost:5432/biblioteca_pruebas` |
+| `CLAVE_SECRETA` | Firma los tokens JWT. Larga y aleatoria | `python -c "import secrets; print(secrets.token_hex(32))"` |
+| `MINUTOS_VIGENCIA` | Cuántos minutos dura un token | `30` |
+| `CORREO_BIBLIOTECARIA` | Correo con el que se siembra y entra la bibliotecaria | `ximena@inadaptados.mx` |
+| `CONTRASENA_BIBLIOTECARIA` | Su contraseña; se guarda como hash de bcrypt (máximo 72 bytes) | `una-contraseña-larga` |
+
+## Estructura
+
+```
+biblioteca/
+├── README.md · CLAUDE.md · .gitignore
+├── iniciar.py          pone todo en marcha con un solo comando
+├── docs/
+│   ├── contrato-api.md el contrato de la API para el front
+│   └── retos/          retos de clase anteriores (solo como registro)
+└── backend/
+    ├── app/            el código de la API (config.py lee el .env)
+    ├── alembic/        migraciones de la base
+    ├── alembic.ini
+    ├── semilla.py      crea la base, aplica las migraciones y siembra si está vacía
+    ├── tests/          pruebas con pytest
+    ├── requirements.txt
+    └── .env.example    plantilla de la configuración
+```
 
 ## Cambiar la base
 
-El esquema solo cambia con migraciones. Después de modificar `app/modelos.py`:
+El esquema solo cambia con migraciones. Después de modificar `backend/app/modelos.py`, desde `backend/`:
 
 ```
 python -m alembic revision --autogenerate -m "describe el cambio"

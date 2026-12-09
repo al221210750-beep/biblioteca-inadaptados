@@ -1,35 +1,46 @@
-from pydantic import BaseModel, ConfigDict, Field #ayuda a validar el campo
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-# Modelo para crear un libro: es lo que el cliente tiene que mandar.
-# Solo lleva los datos que se pueden escribir, todavía no tiene id.
-# min_length=1 = no acepta nombre vacío; max_length=200 = lo mismo que String(200) en modelos.py
-# Si no se cumple, FastAPI contesta 422 solito.
-class LibroCrear(BaseModel):
+def _limpio(valor: str, min_len: int, mensaje: str) -> str:
+    limpio = valor.strip()
+    if len(limpio) < min_len:
+        raise ValueError(mensaje)
+    return limpio
+
+class LibroDatos(BaseModel):
     nombre: str = Field(min_length=1, max_length=200)
-    autor_id: int
-    editorial_id: int
+    autor_id: int = Field(gt=0)
+    editorial_id: int = Field(gt=0)
 
-# Modelo para actualizar un libro: es lo mismo que crear,
-# porque para actualizar se mandan todos los datos de nuevo.
-class LibroActualizar(BaseModel):
-    nombre: str = Field(min_length=1, max_length=200)
-    autor_id: int
-    editorial_id: int
+    @field_validator("nombre")
+    @classmethod
+    def nombre_sin_solo_espacios(cls, valor: str) -> str:
+        return _limpio(valor, 1, "El nombre no puede ser solo espacios")
 
-# Modelo para leer / responder un libro: es lo que el servicio regresa.
-# model_config = ConfigDict(from_attributes=True) permite que Pydantic
-# cree este modelo directo desde un objeto de SQLAlchemy (una fila de la BD),
-# no solo desde un diccionario.
+class LibroCrear(LibroDatos):
+    pass
+
+class LibroActualizar(LibroDatos):
+    pass
+
 class LibroLeer(BaseModel):
     model_config = ConfigDict(from_attributes=True)
-
     id: int
     nombre: str
     autor_id: int
     editorial_id: int
 
-# Lo que regresa POST /login. Los nombres access_token y token_type
-# los obliga el estándar OAuth2, por eso van en inglés.
+class AutorLeer(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    nombre: str
+
+class EditorialLeer(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    nombre: str
+
 class TokenRespuesta(BaseModel):
     access_token: str
     token_type: str
+
+    

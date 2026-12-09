@@ -19,12 +19,12 @@ cd backend
 
 Desde la raíz también funciona `python -m pytest backend`.
 
-Base de datos desde cero (necesita Postgres local y `backend/.env`; ver `backend/.env.ejemplo`):
+Puesta en marcha (necesita Postgres local y `backend/.env`; plantilla en `backend/.env.example`). `iniciar.py` está en la raíz del repo:
 
 ```powershell
-..\..\..\.venv\Scripts\python.exe -c "from app.basedatos import crear_base_si_no_existe; crear_base_si_no_existe()"
-..\..\..\.venv\Scripts\python.exe -m alembic upgrade head
-..\..\..\.venv\Scripts\python.exe semilla.py      # datos de ejemplo + Ximena; se puede repetir
+..\..\.venv\Scripts\python.exe iniciar.py                # desde la raíz: .env, base, migraciones, semilla si está vacía y uvicorn en 127.0.0.1:8000
+..\..\.venv\Scripts\python.exe iniciar.py --desde-cero   # igual, pero antes borra la base de trabajo (pide confirmación)
+..\..\..\.venv\Scripts\python.exe semilla.py      # desde backend/: crea la base, alembic upgrade head, datos de ejemplo + Ximena; se puede repetir
 ..\..\..\.venv\Scripts\python.exe -m alembic revision --autogenerate -m "mensaje"   # después de cambiar app/modelos.py
 ```
 
@@ -34,17 +34,19 @@ Base de datos desde cero (necesita Postgres local y `backend/.env`; ver `backend
 
 `backend/app/` es un paquete. Los imports son absolutos (`from app.modelos import Libro`) y funcionan porque `backend/` está en el path: lo ponen `pytest.ini` (`pythonpath = .`), `alembic.ini` (`prepend_sys_path = %(here)s`) y correr uvicorn o `semilla.py` desde `backend/`.
 
-- `app/configuracion.py` carga `backend/.env` y expone `URL_BASE_DE_DATOS` y `CLAVE_JWT`. `leer_variable()` falla con un mensaje claro si falta algo. `CONTRASENA_BIBLIOTECARIA` solo la lee `app/semilla_bibliotecaria.py`.
-- `app/basedatos.py`: `motor`, `Session`, `Base`, la dependencia `obtener_sesion()` y `crear_base_si_no_existe()`.
+- `app/config.py`: `Configuracion(BaseSettings)` de pydantic-settings lee `backend/.env` (`URL_BASE_DE_DATOS`, `URL_BASE_DE_PRUEBAS`, `CLAVE_SECRETA`, `MINUTOS_VIGENCIA`, `CORREO_BIBLIOTECARIA`, `CONTRASENA_BIBLIOTECARIA`; atributos en minúsculas). Expone la instancia única `configuracion`. Si falta algo, `RuntimeError` con los nombres que faltan.
+- `app/basedatos.py`: `motor`, `Session`, `Base`, la dependencia `obtener_sesion()`, `crear_base_si_no_existe(url=None)` y `borrar_base(url=None)` (sin URL usan la de trabajo).
 - `app/modelos.py`: `Autor`, `Editorial`, `Libro`, `Usuario`, `Prestamo` (une usuarios y libros, muchos a muchos) y `Bibliotecario` (`correo` único, `contrasena_hash` de bcrypt).
-- `app/esquemas.py`: Pydantic `LibroCrear` / `LibroActualizar` / `LibroLeer` y `TokenRespuesta`.
+- `app/esquemas.py`: Pydantic `LibroCrear` / `LibroActualizar` / `LibroLeer`, `AutorLeer`, `EditorialLeer` y `TokenRespuesta`.
+- `docs/contrato-api.md`: el contrato de la API para el front, sacado de respuestas reales. Si cambia un endpoint o un mensaje de error, se actualiza ahí también.
 - `app/catalogo.py`: `Catalogo(sesion)` hace el CRUD de libros y lanza `LibroNoEncontadoError` (así se escribe en el código). `listar_libros` primero filtra por autor, luego ordena por id y al final aplica `offset`/`limit`.
-- `app/seguridad.py`: bcrypt (máximo 72 bytes), JWT HS256 de 30 minutos con python-jose, `autenticar()` y el guardia `bibliotecario_actual` (401 con `WWW-Authenticate: Bearer`).
-- `app/api.py`: `POST /login` (formulario OAuth2: `username` = correo). `GET /libros` (`skip` ≥ 0, `limit` de 1 a 100, 10 por omisión) y `GET /libros/{id}` están abiertos. `POST`, `PUT` y `DELETE` de `/libros` piden `Depends(bibliotecario_actual)`. Hay un manejador global que convierte `LibroNoEncontadoError` en 404. Un autor o una editorial inexistentes dan 400, y borrar un libro con préstamos da 409.
+- `app/seguridad.py`: bcrypt (máximo 72 bytes), JWT HS256 firmado con `CLAVE_SECRETA` y de `MINUTOS_VIGENCIA` minutos (30) con python-jose, `autenticar()` y el guardia `bibliotecario_actual` (401 con `WWW-Authenticate: Bearer`).
+- `app/api.py`: `GET /salud`. `/` queda libre para el front. `GET /autores` y `GET /editoriales` están abiertos y ordenados por id. `POST /login` (formulario OAuth2: `username` = correo). `GET /libros` (`skip` ≥ 0, `limit` de 1 a 100, 10 por omisión) y `GET /libros/{id}` están abiertos. `POST`, `PUT` y `DELETE` de `/libros` piden `Depends(bibliotecario_actual)`. Hay un manejador global que convierte `LibroNoEncontadoError` en 404. Un autor o una editorial inexistentes dan 400, y borrar un libro con préstamos da 409.
 - `app/semilla_bibliotecaria.py`: `sembrar_bibliotecaria(sesion)` crea a Ximena si no existe. La usan `semilla.py` y las pruebas.
-- `semilla.py`: script que llena la base con datos de ejemplo (sin duplicar, gracias a `obtener_o_crear`) y luego siembra a Ximena.
+- `semilla.py`: script de puesta en marcha. Crea la base si no existe, aplica las migraciones con `command.upgrade` (nunca `create_all`), siembra autores, editoriales, libros, usuarios y préstamos solo si no hay libros, y al final siembra a Ximena (idempotente).
 - `alembic/env.py` toma la URL del `.env` solo si nadie puso otra antes; así las pruebas le pasan la suya. En `alembic.ini`, `sqlalchemy.url` está vacía a propósito.
-- `tests/conftest.py`: pone variables de entorno de prueba antes de importar `app` y crea una SQLite temporal con `alembic upgrade head` (con llaves foráneas activadas). Reemplaza `obtener_sesion` con `app.dependency_overrides` y vacía las tablas después de cada prueba. Las pruebas nunca tocan Postgres. Fixtures: `cliente`, `sesion`, `datos_base`, `encabezado_con_token`.
+- `tests/conftest.py`: antes de importar el resto de `app`, cambia `configuracion.url_base_de_datos` por `URL_BASE_DE_PRUEBAS` (y se niega a correr si las dos apuntan a la misma base). Un fixture de sesión, `autouse`, crea la base de pruebas en Postgres si no existe, le aplica `alembic upgrade head` y siembra a Ximena. Después de cada prueba vacía las tablas de datos (no `bibliotecarios`). Fixtures: `cliente`, `sesion`, `datos_base`, `encabezado_con_token`.
+- `iniciar.py` (raíz): copia `.env.example` a `.env` si falta (con una `CLAVE_SECRETA` aleatoria) y se detiene para que lo revises; si no, llama a `semilla.main()` y levanta uvicorn. `--desde-cero` llama a `borrar_base()` tras confirmar.
 
 ## Estilo
 
